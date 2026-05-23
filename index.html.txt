@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="ko" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Calendar Planner</title>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap');
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      margin: 0;
+    }
+
+    body {
+      font-family: "IBM Plex Sans KR", "Gowun Dodum", sans-serif;
+      overflow: hidden;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    .soft-grid {
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(246, 201, 103, 0.18), transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(62, 95, 138, 0.24), transparent 30%),
+        radial-gradient(circle at 82% 82%, rgba(191, 91, 78, 0.18), transparent 32%),
+        linear-gradient(135deg, rgba(247, 241, 226, 1), rgba(231, 238, 232, 1));
+    }
+
+    .paper-card {
+      box-shadow: 0 20px 60px rgba(34, 49, 63, 0.14);
+      backdrop-filter: blur(14px);
+    }
+
+    .calendar-day {
+      min-height: 104px;
+      transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+    }
+
+    .calendar-day:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 26px rgba(34, 49, 63, 0.12);
+    }
+
+    .pill {
+      max-width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .view-btn.active,
+    .theme-btn.active {
+      background: #22313F;
+      color: #F7F1E2;
+    }
+
+    .fade-in {
+      animation: fadeIn 420ms ease both;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .toast {
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .focus-ring:focus-visible {
+      outline: 3px solid #F6C967;
+      outline-offset: 2px;
+    }
+
+    .modal-backdrop {
+      background: rgba(34, 49, 63, 0.42);
+    }
+
+    .dark-mode {
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(246, 201, 103, 0.13), transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(62, 95, 138, 0.32), transparent 30%),
+        radial-gradient(circle at 82% 82%, rgba(191, 91, 78, 0.12), transparent 32%),
+        linear-gradient(135deg, rgba(24, 31, 39, 1), rgba(31, 45, 52, 1));
+      color: #F7F1E2;
+    }
+
+    .dark-mode .paper-card,
+    .dark-mode .calendar-day,
+    .dark-mode .panel-surface {
+      background: rgba(34, 49, 63, 0.88) !important;
+      border-color: rgba(247, 241, 226, 0.16) !important;
+      color: #F7F1E2 !important;
+    }
+
+    .dark-mode input,
+    .dark-mode select,
+    .dark-mode textarea {
+      background: rgba(247, 241, 226, 0.08) !important;
+      color: #F7F1E2 !important;
+      border-color: rgba(247, 241, 226, 0.20) !important;
+    }
+
+    .dark-mode input::placeholder,
+    .dark-mode textarea::placeholder {
+      color: rgba(247, 241, 226, 0.58);
+    }
+
+    .dark-mode .muted-text {
+      color: rgba(247, 241, 226, 0.68) !important;
+    }
+
+    .dark-mode .soft-button {
+      background: rgba(247, 241, 226, 0.08) !important;
+      color: #F7F1E2 !important;
+      border-color: rgba(247, 241, 226, 0.16) !important;
+    }
+
+    .dark-mode .today-highlight {
+      background: rgba(246, 201, 103, 0.16) !important;
+    }
+
+    @media (max-width: 980px) {
+      .layout-grid {
+        grid-template-columns: 1fr !important;
+      }
+
+      .calendar-day {
+        min-height: 92px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .calendar-day {
+        min-height: 78px;
+        padding: 8px !important;
+      }
+
+      .weekday-label {
+        font-size: 11px !important;
+      }
+
+      .pill {
+        font-size: 10px !important;
+      }
+    }
+  </style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="https://cdn.tailwindcss.com/3.4.17" type="text/javascript"></script>
+ </head>
+ <body class="h-full w-full">
+  <div id="appRoot" class="soft-grid h-full w-full overflow-auto text-[#22313F]">
+   <header class="w-full px-4 py-4 sm:px-6 lg:px-8">
+    <div class="mx-auto flex max-w-7xl flex-col gap-4 rounded-[28px] border border-white/60 bg-white/45 p-4 paper-card sm:p-5">
+     <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex items-start gap-3">
+       <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#22313F] text-[#F7F1E2] shadow-lg"><i data-lucide="calendar-days" class="h-6 w-6"></i>
+       </div>
+       <div>
+        <h1 id="appTitle" class="font-bold leading-tight">하루결 달력</h1>
+        <p id="appSubtitle" class="muted-text mt-1 text-sm text-[#5D6B76]">일정, 반복 일정, 할 일을 한곳에서 정리하세요.</p>
+       </div>
+      </div>
+      <nav aria-label="달력 조작 메뉴" class="flex flex-wrap items-center gap-2"><button id="prevBtn" class="focus-ring soft-button inline-flex items-center gap-1 rounded-full border border-[#D8CDB5] bg-[#F7F1E2]/80 px-3 py-2 text-sm font-semibold transition hover:scale-[1.02]" type="button"> <i data-lucide="chevron-left" class="h-4 w-4"></i> 이전 </button> <button id="todayBtn" class="focus-ring inline-flex items-center gap-2 rounded-full bg-[#BF5B4E] px-4 py-2 text-sm font-bold text-white shadow-md transition hover:scale-[1.02]" type="button"> <i data-lucide="crosshair" class="h-4 w-4"></i> <span id="todayButtonText">오늘</span> </button> <button id="nextBtn" class="focus-ring soft-button inline-flex items-center gap-1 rounded-full border border-[#D8CDB5] bg-[#F7F1E2]/80 px-3 py-2 text-sm font-semibold transition hover:scale-[1.02]" type="button"> 다음 <i data-lucide="chevron-right" class="h-4 w-4"></i> </button>
+      </nav>
+     </div>
+     <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div>
+       <h2 id="currentTitle" class="text-2xl font-bold sm:text-3xl">2026년 6월</h2>
+       <p id="selectedDateText" class="muted-text mt-1 text-sm text-[#5D6B76]">선택한 날짜</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+       <div class="rounded-full border border-[#D8CDB5] bg-[#F7F1E2]/70 p-1"><button class="view-btn active focus-ring rounded-full px-4 py-2 text-sm font-bold transition" type="button" data-view="month">월</button> <button class="view-btn focus-ring rounded-full px-4 py-2 text-sm font-bold transition" type="button" data-view="week">주</button> <button class="view-btn focus-ring rounded-full px-4 py-2 text-sm font-bold transition" type="button" data-view="day">일</button>
+       </div>
+       <div class="rounded-full border border-[#D8CDB5] bg-[#F7F1E2]/70 p-1"><button id="lightBtn" class="theme-btn active focus-ring rounded-full px-4 py-2 text-sm font-bold transition" type="button">라이트</button> <button id="darkBtn" class="theme-btn focus-ring rounded-full px-4 py-2 text-sm font-bold transition" type="button">다크</button>
+       </div>
+      </div>
+     </div>
+     <form id="searchForm" class="grid gap-2 md:grid-cols-[1fr_150px_150px_auto]" aria-label="검색"><label class="sr-only" for="searchInput">일정 또는 할 일 검색</label> <input id="searchInput" class="focus-ring rounded-2xl border border-[#D8CDB5] bg-white/80 px-4 py-3 text-sm" type="search" placeholder="제목, 장소, 메모 검색"> <label class="sr-only" for="categoryFilter">카테고리 검색</label> <select id="categoryFilter" class="focus-ring rounded-2xl border border-[#D8CDB5] bg-white/80 px-4 py-3 text-sm"> <option value="all">전체 카테고리</option> <option value="개인">개인</option> <option value="학교">학교</option> <option value="업무">업무</option> <option value="가족">가족</option> <option value="운동">운동</option> <option value="기타">기타</option> </select> <label class="sr-only" for="statusFilter">할 일 상태 검색</label> <select id="statusFilter" class="focus-ring rounded-2xl border border-[#D8CDB5] bg-white/80 px-4 py-3 text-sm"> <option value="all">전체 상태</option> <option value="todo">미완료 할 일</option> <option value="done">완료 할 일</option> <option value="important">중요 할 일</option> </select> <button id="clearSearchBtn" class="focus-ring rounded-2xl border border-[#D8CDB5] bg-[#F7F1E2]/80 px-4 py-3 text-sm font-bold transition hover:bg-[#F6C967]/40" type="button">초기화</button>
+     </form>
+    </div>
+   </header>
+   <main class="w-full px-4 pb-6 sm:px-6 lg:px-8">
+    <div class="layout-grid mx-auto grid max-w-7xl grid-cols-[1fr_360px] gap-5">
+     <section class="rounded-[30px] border border-white/60 bg-white/55 p-4 paper-card sm:p-5" aria-labelledby="calendarHeading">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+       <h2 id="calendarHeading" class="text-xl font-bold">달력</h2>
+       <div class="flex flex-wrap gap-2 text-xs font-semibold"><span class="rounded-full bg-[#BF5B4E]/12 px-3 py-1 text-[#BF5B4E]">공휴일</span> <span class="rounded-full bg-[#3E5F8A]/12 px-3 py-1 text-[#3E5F8A]">일정</span> <span class="rounded-full bg-[#F6C967]/30 px-3 py-1 text-[#6B551F]">할 일</span>
+       </div>
+      </div>
+      <div id="weekdayRow" class="grid grid-cols-7 gap-2 pb-2 text-center text-sm font-bold">
+       <div class="weekday-label text-[#BF5B4E]">
+        일
+       </div>
+       <div class="weekday-label">
+        월
+       </div>
+       <div class="weekday-label">
+        화
+       </div>
+       <div class="weekday-label">
+        수
+       </div>
+       <div class="weekday-label">
+        목
+       </div>
+       <div class="weekday-label">
+        금
+       </div>
+       <div class="weekday-label text-[#3E5F8A]">
+        토
+       </div>
+      </div>
+      <div id="calendarGrid" class="grid grid-cols-7 gap-2"></div>
+      <div id="listView" class="hidden space-y-3"></div>
+     </section>
+     <aside class="space-y-5" aria-label="오늘의 일정과 입력 패널">
+      <section class="panel-surface rounded-[30px] border border-white/60 bg-white/65 p-5 paper-card">
+       <div class="mb-4 flex items-center justify-between gap-3">
+        <div>
+         <h2 class="text-xl font-bold">선택한 날</h2>
+         <p id="sideDate" class="muted-text text-sm text-[#5D6B76]">오늘</p>
+        </div><button id="openEventBtn" class="focus-ring rounded-2xl bg-[#22313F] px-4 py-2 text-sm font-bold text-[#F7F1E2] transition hover:scale-[1.02]" type="button"> + 일정 </button>
+       </div>
+       <div>
+        <h3 class="mb-2 flex items-center gap-2 text-sm font-bold"><i data-lucide="clock-3" class="h-4 w-4"></i> 오늘의 일정</h3>
+        <div id="todayEvents" class="space-y-2"></div>
+       </div>
+       <div class="mt-5">
+        <h3 class="mb-2 flex items-center gap-2 text-sm font-bold"><i data-lucide="check-square" class="h-4 w-4"></i> 오늘의 할 일</h3>
+        <div id="todayTasks" class="space-y-2"></div>
+       </div>
+      </section>
+      <section class="panel-surface rounded-[30px] border border-white/60 bg-white/65 p-5 paper-card">
+       <h2 id="taskFormTitle" class="mb-4 text-xl font-bold">오늘의 할 일</h2>
+       <form id="taskForm" class="space-y-3">
+        <div><label for="taskTitle" class="mb-1 block text-sm font-bold">할 일 제목</label> <input id="taskTitle" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white/80 px-4 py-3 text-sm" type="text" placeholder="예: 운동하기" required>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+         <div><label for="taskDate" class="mb-1 block text-sm font-bold">날짜</label> <input id="taskDate" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white/80 px-3 py-3 text-sm" type="date" required>
+         </div>
+         <div><label for="taskCategory" class="mb-1 block text-sm font-bold">카테고리</label> <select id="taskCategory" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white/80 px-3 py-3 text-sm"> <option>개인</option> <option>학교</option> <option>업무</option> <option>가족</option> <option>운동</option> <option>기타</option> </select>
+         </div>
+        </div><label class="flex cursor-pointer items-center gap-2 rounded-2xl border border-[#D8CDB5] bg-[#F7F1E2]/50 px-3 py-3 text-sm font-semibold"> <input id="taskImportant" type="checkbox" class="h-4 w-4 accent-[#BF5B4E]"> 중요 할 일로 표시 </label> <button id="taskSaveBtn" class="focus-ring w-full rounded-2xl bg-[#BF5B4E] px-4 py-3 font-bold text-white transition hover:scale-[1.01]" type="submit">할 일 추가</button>
+       </form>
+      </section>
+     </aside>
+    </div>
+   </main>
+   <div id="eventModal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <section class="max-h-full w-full max-w-2xl overflow-auto rounded-[30px] bg-[#F7F1E2] p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="eventFormTitle">
+     <div class="mb-4 flex items-start justify-between gap-3">
+      <div>
+       <h2 id="eventFormTitle" class="text-2xl font-bold">새 일정</h2>
+       <p id="modalModeText" class="muted-text mt-1 text-sm text-[#5D6B76]">일정 정보를 입력하세요.</p>
+      </div><button id="closeModalBtn" class="focus-ring rounded-full border border-[#D8CDB5] bg-white/70 p-2" type="button" aria-label="닫기"> <i data-lucide="x" class="h-5 w-5"></i> </button>
+     </div>
+     <form id="eventForm" class="space-y-4"><input id="editingId" type="hidden">
+      <div><label for="eventTitle" class="mb-1 block text-sm font-bold">일정 제목</label> <input id="eventTitle" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-4 py-3 text-sm" type="text" placeholder="예: 프로젝트 회의" required>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+       <div><label for="eventDate" class="mb-1 block text-sm font-bold">날짜</label> <input id="eventDate" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm" type="date" required>
+       </div>
+       <div><label for="startTime" class="mb-1 block text-sm font-bold">시작 시간</label> <input id="startTime" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm" type="time">
+       </div>
+       <div><label for="endTime" class="mb-1 block text-sm font-bold">종료 시간</label> <input id="endTime" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm" type="time">
+       </div>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+       <div><label for="eventCategory" class="mb-1 block text-sm font-bold">카테고리</label> <select id="eventCategory" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm"> <option value="개인">개인</option> <option value="학교">학교</option> <option value="업무">업무</option> <option value="가족">가족</option> <option value="운동">운동</option> <option value="기타">기타</option> </select>
+       </div>
+       <div><label for="eventColor" class="mb-1 block text-sm font-bold">일정 색상</label> <select id="eventColor" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm"> <option value="#3E5F8A">차분한 파랑</option> <option value="#BF5B4E">벽돌 빨강</option> <option value="#F6C967">따뜻한 노랑</option> <option value="#4F7A5A">숲 초록</option> <option value="#7B5EA7">보라</option> </select>
+       </div>
+      </div>
+      <div><label for="eventLocation" class="mb-1 block text-sm font-bold">장소</label> <input id="eventLocation" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-4 py-3 text-sm" type="text" placeholder="예: 회의실 A">
+      </div>
+      <div><label for="eventMemo" class="mb-1 block text-sm font-bold">메모</label> <textarea id="eventMemo" class="focus-ring w-full resize-none rounded-2xl border border-[#D8CDB5] bg-white px-4 py-3 text-sm" rows="3" placeholder="필요한 내용을 적어보세요."></textarea>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-3">
+       <div><label for="eventRepeat" class="mb-1 block text-sm font-bold">반복</label> <select id="eventRepeat" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm"> <option value="none">반복 없음</option> <option value="daily">매일</option> <option value="weekly">매주</option> <option value="monthly">매월</option> <option value="yearly">매년</option> </select>
+       </div>
+       <div><label for="repeatUntil" class="mb-1 block text-sm font-bold">반복 종료일</label> <input id="repeatUntil" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm" type="date">
+       </div>
+       <div><label for="eventAlarm" class="mb-1 block text-sm font-bold">알림</label> <select id="eventAlarm" class="focus-ring w-full rounded-2xl border border-[#D8CDB5] bg-white px-3 py-3 text-sm"> <option value="off">알림 끄기</option> <option value="10">10분 전</option> <option value="30">30분 전</option> <option value="60">1시간 전</option> </select>
+       </div>
+      </div>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between"><button id="deleteEventBtn" class="focus-ring hidden rounded-2xl border border-[#BF5B4E] px-4 py-3 font-bold text-[#BF5B4E] transition hover:bg-[#BF5B4E]/10" type="button">삭제</button>
+       <div class="flex flex-col gap-2 sm:ml-auto sm:flex-row"><button id="cancelEventBtn" class="focus-ring rounded-2xl border border-[#D8CDB5] bg-white/60 px-4 py-3 font-bold" type="button">취소</button> <button id="saveEventBtn" class="focus-ring rounded-2xl bg-[#22313F] px-5 py-3 font-bold text-[#F7F1E2] transition hover:scale-[1.01]" type="submit"> <span id="saveButtonText">저장하기</span> </button>
+       </div>
+      </div>
+     </form>
+    </section>
+   </div>
+   <div id="toast" class="toast fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-[#22313F] px-5 py-3 text-sm font-bold text-[#F7F1E2] shadow-2xl"></div>
+  </div>
+  <script>
+    const defaultConfig = {
+      background_color: "#F7F1E2",
+      surface_color: "#FFFFFF",
+      text_color: "#22313F",
+      primary_action_color: "#BF5B4E",
+      secondary_action_color: "#3E5F8A",
+      font_family: "IBM Plex Sans KR",
+      font_size: 16,
+      app_title: "하루결 달력",
+      app_subtitle: "일정, 반복 일정, 할 일을 한곳에서 정리하세요.",
+      today_button_text: "오늘",
+      event_form_title: "새 일정",
+      task_form_title: "오늘의 할 일",
+      save_button_text: "저장하기"
+    };
+
+    let records = [];
+    let currentDate = new Date();
+    let selectedDate = new Date();
+    let currentView = "month";
+    let pendingDeleteId = null;
+    let activeOperations = new Set();
+
+    const holidays = {
+      "2026-01-01": "신정",
+      "2026-03-01": "삼일절",
+      "2026-05-05": "어린이날",
+      "2026-06-06": "현충일",
+      "2026-08-15": "광복절",
+      "2026-10-03": "개천절",
+      "2026-10-09": "한글날",
+      "2026-12-25": "성탄절"
+    };
+
+    const categoryColors = {
+      "개인": "#3E5F8A",
+      "학교": "#7B5EA7",
+      "업무": "#BF5B4E",
+      "가족": "#4F7A5A",
+      "운동": "#F6C967",
+      "기타": "#5D6B76"
+    };
+
+    const appRoot = document.getElementById("appRoot");
+    const calendarGrid = document.getElementById("calendarGrid");
+    const listView = document.getElementById("listView");
+    const weekdayRow = document.getElementById("weekdayRow");
+    const currentTitle = document.getElementById("currentTitle");
+    const selectedDateText = document.getElementById("selectedDateText");
+    const sideDate = document.getElementById("sideDate");
+    const todayEvents = document.getElementById("todayEvents");
+    const todayTasks = document.getElementById("todayTasks");
+    const eventModal = document.getElementById("eventModal");
+    const toast = document.getElementById("toast");
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function toDateKey(date) {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function sameDay(a, b) {
+      return toDateKey(a) === toDateKey(b);
+    }
+
+    function formatKoreanDate(date) {
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일 (${days[date.getDay()]})`;
+    }
+
+    function getDisplayRangeTitle() {
+      if (currentView === "month") {
+        return `${currentDate.getFullYear()}년 ${currentDate.getMonth() + 1}월`;
+      }
+      if (currentView === "week") {
+        const start = getWeekStart(currentDate);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        return `${start.getMonth() + 1}.${start.getDate()} - ${end.getMonth() + 1}.${end.getDate()} 주간`;
+      }
+      return formatKoreanDate(currentDate);
+    }
+
+    function getWeekStart(date) {
+      const start = new Date(date);
+      start.setDate(date.getDate() - date.getDay());
+      return start;
+    }
+
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    function setLoading(key, isLoading) {
+      if (isLoading) activeOperations.add(key);
+      else activeOperations.delete(key);
+
+      const eventLoading = activeOperations.has("event");
+      const taskLoading = activeOperations.has("task");
+      document.getElementById("saveEventBtn").disabled = eventLoading;
+      document.getElementById("saveEventBtn").textContent = eventLoading ? "저장 중..." : (window.elementSdk?.config?.save_button_text || defaultConfig.save_button_text);
+      document.getElementById("taskSaveBtn").disabled = taskLoading;
+      document.getElementById("taskSaveBtn").textContent = taskLoading ? "추가 중..." : "할 일 추가";
+    }
+
+    function getOccurrencesForDate(dateKey) {
+      const target = parseDateKey(dateKey);
+      return records.filter(item => {
+        if (item.record_type !== "event") return false;
+        if (!matchesSearch(item)) return false;
+        const base = parseDateKey(item.date);
+        const repeatUntil = item.repeat_until ? parseDateKey(item.repeat_until) : null;
+        if (target < base) return false;
+        if (repeatUntil && target > repeatUntil) return false;
+        if (item.repeat === "none" || !item.repeat) return item.date === dateKey;
+
+        if (item.repeat === "daily") return true;
+
+        if (item.repeat === "weekly") {
+          return base.getDay() === target.getDay();
+        }
+
+        if (item.repeat === "monthly") {
+          return base.getDate() === target.getDate();
+        }
+
+        if (item.repeat === "yearly") {
+          return base.getMonth() === target.getMonth() && base.getDate() === target.getDate();
+        }
+
+        return item.date === dateKey;
+      });
+    }
+
+    function getTasksForDate(dateKey) {
+      return records.filter(item => item.record_type === "task" && item.date === dateKey && matchesSearch(item));
+    }
+
+    function matchesSearch(item) {
+      const search = document.getElementById("searchInput").value.trim().toLowerCase();
+      const category = document.getElementById("categoryFilter").value;
+      const status = document.getElementById("statusFilter").value;
+
+      if (category !== "all" && item.category !== category) return false;
+
+      if (search) {
+        const haystack = `${item.title || ""} ${item.location || ""} ${item.memo || ""}`.toLowerCase();
+        if (!haystack.includes(search)) return false;
+      }
+
+      if (status === "todo" && !(item.record_type === "task" && !item.completed)) return false;
+      if (status === "done" && !(item.record_type === "task" && item.completed)) return false;
+      if (status === "important" && !(item.record_type === "task" && item.important)) return false;
+
+      return true;
+    }
+
+    function renderAll() {
+      currentTitle.textContent = getDisplayRangeTitle();
+      selectedDateText.textContent = `선택: ${formatKoreanDate(selectedDate)}`;
+      sideDate.textContent = formatKoreanDate(selectedDate);
+
+      if (currentView === "month") renderMonth();
+      if (currentView === "week") renderWeek();
+      if (currentView === "day") renderDay();
+
+      renderSidePanel();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderMonth() {
+      calendarGrid.classList.remove("hidden");
+      weekdayRow.classList.remove("hidden");
+      listView.classList.add("hidden");
+      calendarGrid.innerHTML = "";
+
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      const first = new Date(year, month, 1);
+      const start = new Date(first);
+      start.setDate(first.getDate() - first.getDay());
+
+      for (let i = 0; i < 42; i++) {
+        const date = new Date(start);
+        date.setDate(start.getDate() + i);
+        calendarGrid.appendChild(createDayCell(date, date.getMonth() === month));
+      }
+    }
+
+    function renderWeek() {
+      calendarGrid.classList.remove("hidden");
+      weekdayRow.classList.remove("hidden");
+      listView.classList.add("hidden");
+      calendarGrid.innerHTML = "";
+
+      const start = getWeekStart(currentDate);
+      for (let i = 0; i < 7; i++) {
+        const date = new Date(start);
+        date.setDate(start.getDate() + i);
+        calendarGrid.appendChild(createDayCell(date, true));
+      }
+    }
+
+    function renderDay() {
+      calendarGrid.classList.add("hidden");
+      weekdayRow.classList.add("hidden");
+      listView.classList.remove("hidden");
+      listView.innerHTML = "";
+
+      const key = toDateKey(currentDate);
+      const events = getOccurrencesForDate(key);
+      const tasks = getTasksForDate(key);
+      const holiday = holidays[key];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "calendar-day today-highlight rounded-[26px] border border-[#D8CDB5] bg-white/75 p-5 fade-in";
+      wrapper.innerHTML = `
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-2xl font-bold">${formatKoreanDate(currentDate)}</h3>
+            <p class="muted-text mt-1 text-sm text-[#5D6B76]">${holiday ? holiday : "등록된 공휴일 없음"}</p>
+          </div>
+          <button class="focus-ring rounded-2xl bg-[#22313F] px-4 py-2 text-sm font-bold text-[#F7F1E2]" type="button">일정 추가</button>
+        </div>
+        <div class="grid gap-3 md:grid-cols-2">
+          <div>
+            <h4 class="mb-2 font-bold">일정</h4>
+            <div class="space-y-2" data-day-events></div>
+          </div>
+          <div>
+            <h4 class="mb-2 font-bold">할 일</h4>
+            <div class="space-y-2" data-day-tasks></div>
+          </div>
+        </div>
+      `;
+      wrapper.querySelector("button").addEventListener("click", () => openEventModal());
+      const eventsBox = wrapper.querySelector("[data-day-events]");
+      const tasksBox = wrapper.querySelector("[data-day-tasks]");
+
+      if (events.length === 0) eventsBox.innerHTML = `<p class="muted-text rounded-2xl bg-white/45 p-3 text-sm text-[#5D6B76]">일정이 없습니다.</p>`;
+      events.forEach(item => eventsBox.appendChild(createEventRow(item)));
+
+      if (tasks.length === 0) tasksBox.innerHTML = `<p class="muted-text rounded-2xl bg-white/45 p-3 text-sm text-[#5D6B76]">할 일이 없습니다.</p>`;
+      tasks.forEach(item => tasksBox.appendChild(createTaskRow(item)));
+
+      listView.appendChild(wrapper);
+    }
+
+    function createDayCell(date, inCurrentMonth) {
+      const key = toDateKey(date);
+      const events = getOccurrencesForDate(key);
+      const tasks = getTasksForDate(key);
+      const isToday = sameDay(date, new Date());
+      const isSelected = sameDay(date, selectedDate);
+      const isSunday = date.getDay() === 0;
+      const isSaturday = date.getDay() === 6;
+      const holiday = holidays[key];
+
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = `calendar-day focus-ring rounded-[22px] border p-3 text-left ${isSelected ? "border-[#22313F] bg-[#F6C967]/20" : "border-[#D8CDB5] bg-white/70"} ${isToday ? "today-highlight ring-2 ring-[#F6C967]" : ""} ${!inCurrentMonth ? "opacity-50" : ""}`;
+      cell.setAttribute("aria-label", `${formatKoreanDate(date)} 선택`);
+      cell.addEventListener("click", () => {
+        selectedDate = new Date(date);
+        currentDate = new Date(date);
+        document.getElementById("taskDate").value = key;
+        renderAll();
+      });
+
+      const numberColor = holiday || isSunday ? "text-[#BF5B4E]" : isSaturday ? "text-[#3E5F8A]" : "";
+      cell.innerHTML = `
+        <div class="mb-2 flex items-start justify-between gap-1">
+          <span class="font-bold ${numberColor}">${date.getDate()}</span>
+          ${holiday ? `<span class="pill rounded-full bg-[#BF5B4E]/10 px-2 py-0.5 text-[10px] font-bold text-[#BF5B4E]">${holiday}</span>` : ""}
+        </div>
+        <div class="space-y-1"></div>
+      `;
+
+      const list = cell.querySelector(".space-y-1");
+      events.slice(0, 2).forEach(item => {
+        const pill = document.createElement("div");
+        pill.className = "pill rounded-full px-2 py-1 text-[11px] font-bold text-white";
+        pill.style.background = item.color || categoryColors[item.category] || "#3E5F8A";
+        pill.textContent = `${item.start_time ? item.start_time + " " : ""}${item.title}`;
+        list.appendChild(pill);
+      });
+
+      tasks.slice(0, 2).forEach(item => {
+        const pill = document.createElement("div");
+        pill.className = "pill rounded-full bg-[#F6C967]/55 px-2 py-1 text-[11px] font-bold text-[#6B551F]";
+        pill.textContent = `${item.completed ? "✓ " : ""}${item.important ? "★ " : ""}${item.title}`;
+        list.appendChild(pill);
+      });
+
+      const hiddenCount = events.length + tasks.length - 4;
+      if (hiddenCount > 0) {
+        const more = document.createElement("div");
+        more.className = "text-[11px] font-bold text-[#5D6B76]";
+        more.textContent = `+${hiddenCount}개 더`;
+        list.appendChild(more);
+      }
+
+      return cell;
+    }
+
+    function renderSidePanel() {
+      const key = toDateKey(selectedDate);
+      const events = getOccurrencesForDate(key).sort((a, b) => (a.start_time || "").localeCompare(b.start_time || ""));
+      const tasks = getTasksForDate(key);
+
+      todayEvents.innerHTML = "";
+      todayTasks.innerHTML = "";
+
+      if (events.length === 0) {
+        todayEvents.innerHTML = `<p class="muted-text rounded-2xl bg-[#F7F1E2]/60 p-3 text-sm text-[#5D6B76]">선택한 날짜의 일정이 없습니다.</p>`;
+      } else {
+        events.forEach(item => todayEvents.appendChild(createEventRow(item)));
+      }
+
+      if (tasks.length === 0) {
+        todayTasks.innerHTML = `<p class="muted-text rounded-2xl bg-[#F7F1E2]/60 p-3 text-sm text-[#5D6B76]">선택한 날짜의 할 일이 없습니다.</p>`;
+      } else {
+        tasks.forEach(item => todayTasks.appendChild(createTaskRow(item)));
+      }
+    }
+
+    function createEventRow(item) {
+      const row = document.createElement("div");
+      row.className = "rounded-2xl border border-[#D8CDB5] bg-white/65 p-3";
+      row.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="pill font-bold">${item.title}</p>
+            <p class="muted-text mt-1 text-xs text-[#5D6B76]">${item.start_time || "시간 미정"}${item.end_time ? " - " + item.end_time : ""} · ${item.category || "기타"}</p>
+            ${item.location ? `<p class="muted-text mt-1 text-xs text-[#5D6B76]">📍 ${item.location}</p>` : ""}
+            ${item.repeat && item.repeat !== "none" ? `<p class="mt-1 text-xs font-bold text-[#3E5F8A]">반복 일정</p>` : ""}
+          </div>
+          <button class="focus-ring shrink-0 rounded-xl border border-[#D8CDB5] px-2 py-1 text-xs font-bold" type="button">상세</button>
+        </div>
+      `;
+      row.style.borderLeft = `6px solid ${item.color || categoryColors[item.category] || "#3E5F8A"}`;
+      row.querySelector("button").addEventListener("click", () => openEventModal(item));
+      return row;
+    }
+
+    function createTaskRow(item) {
+      const row = document.createElement("div");
+      row.className = "rounded-2xl border border-[#D8CDB5] bg-white/65 p-3";
+      row.innerHTML = `
+        <div class="flex items-start gap-3">
+          <button class="focus-ring mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#D8CDB5] ${item.completed ? "bg-[#3E5F8A] text-white" : "bg-white/70"}" type="button" aria-label="완료 상태 변경">
+            ${item.completed ? "✓" : ""}
+          </button>
+          <div class="min-w-0 flex-1">
+            <p class="pill font-bold ${item.completed ? "line-through opacity-60" : ""}">${item.important ? "★ " : ""}${item.title}</p>
+            <p class="muted-text mt-1 text-xs text-[#5D6B76]">${item.category || "기타"} · ${item.completed ? "완료" : "미완료"}</p>
+          </div>
+          <button class="focus-ring rounded-xl border border-[#BF5B4E] px-2 py-1 text-xs font-bold text-[#BF5B4E]" type="button">삭제</button>
+        </div>
+      `;
+
+      const completeBtn = row.querySelector("button");
+      completeBtn.addEventListener("click", async () => {
+        const updated = { ...item, completed: !item.completed };
+        setLoading("task", true);
+        const result = await window.dataSdk.update(updated);
+        setLoading("task", false);
+        if (result.isOk) showToast(updated.completed ? "할 일을 완료했어요." : "할 일을 미완료로 바꿨어요.");
+        else showToast("할 일 상태를 바꾸지 못했어요.");
+      });
+
+      const deleteBtn = row.querySelectorAll("button")[1];
+      deleteBtn.addEventListener("click", async () => {
+        if (deleteBtn.dataset.confirm === "true") {
+          setLoading("task", true);
+          const result = await window.dataSdk.delete(item);
+          setLoading("task", false);
+          if (result.isOk) showToast("할 일을 삭제했어요.");
+          else showToast("할 일을 삭제하지 못했어요.");
+        } else {
+          deleteBtn.dataset.confirm = "true";
+          deleteBtn.textContent = "확인";
+          setTimeout(() => {
+            deleteBtn.dataset.confirm = "false";
+            deleteBtn.textContent = "삭제";
+          }, 2400);
+        }
+      });
+
+      return row;
+    }
+
+    function openEventModal(item) {
+      pendingDeleteId = null;
+      eventModal.classList.remove("hidden");
+      eventModal.classList.add("flex");
+
+      document.getElementById("editingId").value = item?.__backendId || "";
+      document.getElementById("eventTitle").value = item?.title || "";
+      document.getElementById("eventDate").value = item?.date || toDateKey(selectedDate);
+      document.getElementById("startTime").value = item?.start_time || "";
+      document.getElementById("endTime").value = item?.end_time || "";
+      document.getElementById("eventCategory").value = item?.category || "개인";
+      document.getElementById("eventColor").value = item?.color || categoryColors[item?.category || "개인"] || "#3E5F8A";
+      document.getElementById("eventLocation").value = item?.location || "";
+      document.getElementById("eventMemo").value = item?.memo || "";
+      document.getElementById("eventRepeat").value = item?.repeat || "none";
+      document.getElementById("repeatUntil").value = item?.repeat_until || "";
+      document.getElementById("eventAlarm").value = item?.alarm || "off";
+      document.getElementById("modalModeText").textContent = item ? "일정 상세를 확인하고 수정할 수 있습니다." : "일정 정보를 입력하세요.";
+
+      const deleteBtn = document.getElementById("deleteEventBtn");
+      deleteBtn.classList.toggle("hidden", !item);
+      deleteBtn.textContent = "삭제";
+      deleteBtn.dataset.confirm = "false";
+
+      setTimeout(() => document.getElementById("eventTitle").focus(), 80);
+    }
+
+    function closeEventModal() {
+      eventModal.classList.add("hidden");
+      eventModal.classList.remove("flex");
+    }
+
+    async function handleEventSubmit(event) {
+      event.preventDefault();
+      if (records.length >= 999 && !document.getElementById("editingId").value) {
+        showToast("저장 한도 999개에 도달했어요. 일부 항목을 삭제해 주세요.");
+        return;
+      }
+
+      const editingBackendId = document.getElementById("editingId").value;
+      const existing = records.find(item => item.__backendId === editingBackendId);
+
+      const payload = {
+        record_type: "event",
+        id: existing?.id || `event-${Date.now()}`,
+        title: document.getElementById("eventTitle").value.trim(),
+        date: document.getElementById("eventDate").value,
+        start_time: document.getElementById("startTime").value,
+        end_time: document.getElementById("endTime").value,
+        category: document.getElementById("eventCategory").value,
+        color: document.getElementById("eventColor").value,
+        location: document.getElementById("eventLocation").value.trim(),
+        memo: document.getElementById("eventMemo").value.trim(),
+        repeat: document.getElementById("eventRepeat").value,
+        repeat_until: document.getElementById("repeatUntil").value,
+        alarm: document.getElementById("eventAlarm").value,
+        important: false,
+        completed: false,
+        created_at: existing?.created_at || new Date().toISOString()
+      };
+
+      setLoading("event", true);
+      let result;
+      if (existing) {
+        result = await window.dataSdk.update({ ...existing, ...payload });
+      } else {
+        result = await window.dataSdk.create(payload);
+      }
+      setLoading("event", false);
+
+      if (result.isOk) {
+        selectedDate = parseDateKey(payload.date);
+        currentDate = parseDateKey(payload.date);
+        closeEventModal();
+        showToast(existing ? "일정을 수정했어요." : "일정을 추가했어요.");
+        requestNotificationIfNeeded(payload);
+      } else {
+        showToast("일정을 저장하지 못했어요.");
+      }
+    }
+
+    async function handleTaskSubmit(event) {
+      event.preventDefault();
+      if (records.length >= 999) {
+        showToast("저장 한도 999개에 도달했어요. 일부 항목을 삭제해 주세요.");
+        return;
+      }
+
+      const payload = {
+        record_type: "task",
+        id: `task-${Date.now()}`,
+        title: document.getElementById("taskTitle").value.trim(),
+        date: document.getElementById("taskDate").value,
+        start_time: "",
+        end_time: "",
+        category: document.getElementById("taskCategory").value,
+        color: categoryColors[document.getElementById("taskCategory").value] || "#3E5F8A",
+        location: "",
+        memo: "",
+        repeat: "none",
+        repeat_until: "",
+        alarm: "off",
+        important: document.getElementById("taskImportant").checked,
+        completed: false,
+        created_at: new Date().toISOString()
+      };
+
+      setLoading("task", true);
+      const result = await window.dataSdk.create(payload);
+      setLoading("task", false);
+
+      if (result.isOk) {
+        document.getElementById("taskForm").reset();
+        document.getElementById("taskDate").value = payload.date;
+        selectedDate = parseDateKey(payload.date);
+        currentDate = parseDateKey(payload.date);
+        showToast("할 일을 추가했어요.");
+      } else {
+        showToast("할 일을 추가하지 못했어요.");
+      }
+    }
+
+    async function handleDeleteEvent() {
+      const editingBackendId = document.getElementById("editingId").value;
+      const existing = records.find(item => item.__backendId === editingBackendId);
+      if (!existing) return;
+
+      const deleteBtn = document.getElementById("deleteEventBtn");
+      if (deleteBtn.dataset.confirm !== "true") {
+        deleteBtn.dataset.confirm = "true";
+        deleteBtn.textContent = "한 번 더 누르면 삭제";
+        setTimeout(() => {
+          deleteBtn.dataset.confirm = "false";
+          deleteBtn.textContent = "삭제";
+        }, 2600);
+        return;
+      }
+
+      setLoading("event", true);
+      const result = await window.dataSdk.delete(existing);
+      setLoading("event", false);
+
+      if (result.isOk) {
+        closeEventModal();
+        showToast("일정을 삭제했어요.");
+      } else {
+        showToast("일정을 삭제하지 못했어요.");
+      }
+    }
+
+    function requestNotificationIfNeeded(item) {
+      if (item.alarm === "off" || !("Notification" in window)) return;
+      if (Notification.permission === "default") {
+        Notification.requestPermission().then(permission => {
+          if (permission === "granted") showToast("브라우저 알림이 켜졌어요.");
+        });
+      } else if (Notification.permission === "granted") {
+        showToast("알림 설정이 저장됐어요.");
+      }
+    }
+
+    function moveDate(amount) {
+      if (currentView === "month") currentDate.setMonth(currentDate.getMonth() + amount);
+      if (currentView === "week") currentDate.setDate(currentDate.getDate() + amount * 7);
+      if (currentView === "day") currentDate.setDate(currentDate.getDate() + amount);
+      selectedDate = new Date(currentDate);
+      document.getElementById("taskDate").value = toDateKey(selectedDate);
+      renderAll();
+    }
+
+    function bindEvents() {
+      document.getElementById("prevBtn").addEventListener("click", () => moveDate(-1));
+      document.getElementById("nextBtn").addEventListener("click", () => moveDate(1));
+      document.getElementById("todayBtn").addEventListener("click", () => {
+        currentDate = new Date();
+        selectedDate = new Date();
+        document.getElementById("taskDate").value = toDateKey(selectedDate);
+        renderAll();
+      });
+
+      document.querySelectorAll(".view-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentView = btn.dataset.view;
+          document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          renderAll();
+        });
+      });
+
+      document.getElementById("lightBtn").addEventListener("click", () => {
+        appRoot.classList.remove("dark-mode");
+        document.getElementById("lightBtn").classList.add("active");
+        document.getElementById("darkBtn").classList.remove("active");
+      });
+
+      document.getElementById("darkBtn").addEventListener("click", () => {
+        appRoot.classList.add("dark-mode");
+        document.getElementById("darkBtn").classList.add("active");
+        document.getElementById("lightBtn").classList.remove("active");
+      });
+
+      document.getElementById("openEventBtn").addEventListener("click", () => openEventModal());
+      document.getElementById("closeModalBtn").addEventListener("click", closeEventModal);
+      document.getElementById("cancelEventBtn").addEventListener("click", closeEventModal);
+      eventModal.addEventListener("click", event => {
+        if (event.target === eventModal) closeEventModal();
+      });
+
+      document.getElementById("eventForm").addEventListener("submit", handleEventSubmit);
+      document.getElementById("taskForm").addEventListener("submit", handleTaskSubmit);
+      document.getElementById("deleteEventBtn").addEventListener("click", handleDeleteEvent);
+
+      ["searchInput", "categoryFilter", "statusFilter"].forEach(id => {
+        document.getElementById(id).addEventListener("input", renderAll);
+        document.getElementById(id).addEventListener("change", renderAll);
+      });
+
+      document.getElementById("clearSearchBtn").addEventListener("click", () => {
+        document.getElementById("searchInput").value = "";
+        document.getElementById("categoryFilter").value = "all";
+        document.getElementById("statusFilter").value = "all";
+        renderAll();
+      });
+
+      document.getElementById("eventCategory").addEventListener("change", event => {
+        document.getElementById("eventColor").value = categoryColors[event.target.value] || "#3E5F8A";
+      });
+    }
+
+    const dataHandler = {
+      onDataChanged(data) {
+        records = data.slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+        renderAll();
+      }
+    };
+
+    function initElementSdk() {
+      if (!window.elementSdk) return;
+
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (config) => {
+          const cfg = { ...defaultConfig, ...config };
+          const fontStack = `${cfg.font_family}, "Gowun Dodum", sans-serif`;
+          const baseSize = Number(cfg.font_size) || defaultConfig.font_size;
+
+          document.body.style.fontFamily = fontStack;
+          appRoot.style.color = cfg.text_color;
+          document.getElementById("appTitle").textContent = cfg.app_title;
+          document.getElementById("appSubtitle").textContent = cfg.app_subtitle;
+          document.getElementById("todayButtonText").textContent = cfg.today_button_text;
+          document.getElementById("eventFormTitle").textContent = cfg.event_form_title;
+          document.getElementById("taskFormTitle").textContent = cfg.task_form_title;
+          document.getElementById("saveButtonText").textContent = cfg.save_button_text;
+
+          document.getElementById("appTitle").style.fontSize = `${baseSize * 1.55}px`;
+          document.getElementById("appSubtitle").style.fontSize = `${baseSize * 0.9}px`;
+          currentTitle.style.fontSize = `${baseSize * 1.75}px`;
+          document.getElementById("calendarHeading").style.fontSize = `${baseSize * 1.25}px`;
+          document.getElementById("eventFormTitle").style.fontSize = `${baseSize * 1.5}px`;
+          document.getElementById("taskFormTitle").style.fontSize = `${baseSize * 1.25}px`;
+          document.querySelectorAll("button, input, select, textarea, p, label, span, div").forEach(el => {
+            if (!["appTitle", "currentTitle", "calendarHeading", "eventFormTitle", "taskFormTitle"].includes(el.id)) {
+              el.style.fontSize = "";
+            }
+          });
+
+          document.querySelectorAll(".paper-card, .panel-surface").forEach(el => {
+            el.style.backgroundColor = `${cfg.surface_color}AA`;
+          });
+
+          document.querySelectorAll("#todayBtn, #taskSaveBtn").forEach(el => {
+            el.style.backgroundColor = cfg.primary_action_color;
+          });
+
+          document.querySelectorAll("#openEventBtn, #saveEventBtn, .view-btn.active, .theme-btn.active").forEach(el => {
+            el.style.backgroundColor = cfg.text_color;
+          });
+
+          document.querySelectorAll(".text-\\[\\#3E5F8A\\]").forEach(el => {
+            el.style.color = cfg.secondary_action_color;
+          });
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => window.elementSdk.setConfig({ background_color: value })
+            },
+            {
+              get: () => config.surface_color || defaultConfig.surface_color,
+              set: (value) => window.elementSdk.setConfig({ surface_color: value })
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => window.elementSdk.setConfig({ text_color: value })
+            },
+            {
+              get: () => config.primary_action_color || defaultConfig.primary_action_color,
+              set: (value) => window.elementSdk.setConfig({ primary_action_color: value })
+            },
+            {
+              get: () => config.secondary_action_color || defaultConfig.secondary_action_color,
+              set: (value) => window.elementSdk.setConfig({ secondary_action_color: value })
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => window.elementSdk.setConfig({ font_family: value })
+          },
+          fontSizeable: {
+            get: () => config.font_size || defaultConfig.font_size,
+            set: (value) => window.elementSdk.setConfig({ font_size: value })
+          }
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["app_title", config.app_title || defaultConfig.app_title],
+          ["app_subtitle", config.app_subtitle || defaultConfig.app_subtitle],
+          ["today_button_text", config.today_button_text || defaultConfig.today_button_text],
+          ["event_form_title", config.event_form_title || defaultConfig.event_form_title],
+          ["task_form_title", config.task_form_title || defaultConfig.task_form_title],
+          ["save_button_text", config.save_button_text || defaultConfig.save_button_text]
+        ])
+      });
+    }
+
+    async function initDataSdk() {
+      if (!window.dataSdk) {
+        showToast("저장 기능을 준비하지 못했어요.");
+        return;
+      }
+
+      const result = await window.dataSdk.init(dataHandler);
+      if (!result.isOk) {
+        showToast("Canva Sheet 저장소 연결에 실패했어요.");
+      }
+    }
+
+    document.getElementById("taskDate").value = toDateKey(selectedDate);
+
+    bindEvents();
+    initElementSdk();
+    initDataSdk();
+    renderAll();
+
+    if (window.lucide) lucide.createIcons();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9fffe7d9b8a02e80',t:'MTc3OTQ5NTc0MA=='};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
